@@ -2,15 +2,6 @@ name: 25H2
 
 on:
   workflow_dispatch:
-    inputs:
-      mode:
-        description: 'Workflow mode'
-        required: false
-        default: 'build'
-        type: choice
-        options:
-          - 'build'
-          - 'copy-only'
   # schedule:
   #   - cron: "0 3 * * *"
   
@@ -35,39 +26,30 @@ jobs:
       - name: Configure rclone
         shell: pwsh
         env:
-          GDRIVE_TEST_TOKEN: ${{ secrets.GDRIVE_TEST_TOKEN }}
-          GDRIVE_PROD_TOKEN: ${{ secrets.GDRIVE_PROD_TOKEN }}
+          GDRIVE_TOKEN: ${{ secrets.GDRIVE_TOKEN }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
         run: |
           $configPath = "$env:USERPROFILE\.config\rclone\rclone.conf"
           New-Item -ItemType Directory -Path (Split-Path $configPath) -Force | Out-Null
           @"
-          [gdrive-test]
+          [gdrive]
           type = drive
-          token = $env:GDRIVE_TEST_TOKEN
-
-          [gdrive-prod]
-          type = drive
-          token = $env:GDRIVE_PROD_TOKEN
+          client_id = $env:GDRIVE_CLIENT_ID
+          client_secret = $env:GDRIVE_CLIENT_SECRET
+          token = $env:GDRIVE_TOKEN
           "@ | Set-Content $configPath
 
       - name: Build
         id: build
         shell: pwsh
-        run: |
-          $mode = "${{ github.event.inputs.mode }}"
-          $rcloneRemote = "gdrive-test"
-          $rcloneProdRemote = "gdrive-prod"
-          if ($mode -eq "copy-only") {
-            pwsh uup-dump-get-windows-iso.ps1 25H2 c:/output -rcloneRemote $rcloneRemote -rcloneProdRemote $rcloneProdRemote -copyOnly
-          } else {
-            pwsh uup-dump-get-windows-iso.ps1 25H2 c:/output -rcloneRemote $rcloneRemote
-          }
+        run: pwsh uup-dump-get-windows-iso.ps1 25H2 c:/output
 
       - name: Show available disk space after build
         run: Get-PSDrive -PSProvider FileSystem
 
       - name: Build summary
-        if: steps.build.outputs.skipped != 'true' && github.event.inputs.mode != 'copy-only'
+        if: steps.build.outputs.skipped != 'true'
         run: |
           $iso = Get-Content (Resolve-Path c:/output/*.json) | ConvertFrom-Json
           Add-Content $env:GITHUB_STEP_SUMMARY @"
@@ -77,26 +59,4 @@ jobs:
           | Build | $($iso.build) |
           | Checksum | $($iso.checksum) |
           | Image Name | $($iso.images[0].name) |
-          "@
-
-      - name: Copy-only summary
-        if: github.event.inputs.mode == 'copy-only'
-        shell: pwsh
-        run: |
-          $iso = & "$env:RCLONE_PATH" cat "gdrive-prod:25H2/25H2.iso.json" 2>$null
-          if ($LASTEXITCODE -ne 0 -or -not $iso) {
-            Add-Content $env:GITHUB_STEP_SUMMARY "Copy-only mode completed. Check production drive for details."
-            exit 0
-          }
-          $isoObj = $iso | ConvertFrom-Json
-          Add-Content $env:GITHUB_STEP_SUMMARY @"
-          | Property | Value |
-          | :--- | :--- |
-          | Mode | Copy-only |
-          | Name | $($isoObj.name) |
-          | Build | $($isoObj.build) |
-          | Checksum | $($isoObj.checksum) |
-          | Image Name | $($isoObj.images[0].name) |
-          | Source | gdrive-test |
-          | Destination | gdrive-prod |
           "@
