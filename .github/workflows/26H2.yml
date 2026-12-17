@@ -38,11 +38,6 @@ jobs:
           client_id = $env:GDRIVE_CLIENT_ID
           client_secret = $env:GDRIVE_CLIENT_SECRET
           token = $env:GDRIVE_TOKEN
-          chunk_size = 64M
-          bwlimit = 20M
-          retries = 10
-          low_level_retries = 20
-          retries_sleep = 30s
           "@ | Set-Content $configPath
 
       - name: Build
