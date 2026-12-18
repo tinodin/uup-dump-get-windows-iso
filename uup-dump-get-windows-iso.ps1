@@ -314,7 +314,7 @@ function Invoke-RcloneCopy([string]$source, [string]$destination, [string]$label
         throw "RCLONE_PATH not set."
     }
     Write-Host $label
-    & $env:RCLONE_PATH copy $source $destination --progress --stats 5s --stats-one-line --drive-chunk-size 64M --bwlimit 20M --retries 10 --low-level-retries 20 --retries-sleep 30s
+    & $env:RCLONE_PATH copy $source $destination --progress --stats 5s --stats-one-line --drive-chunk-size 64M --drive-upload-cutoff 1000T --bwlimit 20M --retries 999 --low-level-retries 20 --retries-sleep 120s
     if ($LASTEXITCODE -ne 0) {
         throw "rclone copy failed ($label): $source -> $destination"
     }
